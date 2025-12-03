@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>감정 스케치북</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Changed to unpkg for better reliability in some environments -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation; 
+        }
+        .loader {
+            border: 8px solid #f3f3f3;
+            border-top: 8px solid #3498db;
+            border-radius: 50%;
+            width: 60px;
+            height: 60px;
+            animation: spin 2s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .color-btn.active, .tool-btn.active {
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5);
+            transform: scale(1.1);
+        }
+        canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="bg-indigo-50 flex items-center justify-center min-h-screen py-8">
+    <div class="container mx-auto p-4 lg:p-8 max-w-4xl bg-white rounded-3xl shadow-2xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-gray-800 flex justify-center items-center gap-2">
+                <i data-lucide="palette" class="w-8 h-8 text-indigo-600"></i>
+                감정 스케치북
+            </h1>
+            <p class="text-gray-500 mt-2">당신의 감정을 그림과 글로 표현해보세요. AI가 당신의 마음에 생기를 불어넣어 줍니다.</p>
+        </header>
+
+        <main class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Drawing Section -->
+            <div class="w-full flex flex-col h-full">
+                 <div class="flex justify-between items-center mb-2">
+                     <h2 class="text-xl font-semibold text-gray-700 flex items-center gap-2">
+                        <span class="bg-indigo-100 text-indigo-800 text-sm font-bold px-2.5 py-0.5 rounded-full">Step 1</span>
+                        그림 그리기
+                     </h2>
+                     <button id="clearCanvas" class="text-sm bg-gray-200 hover:bg-gray-300 text-gray-700 font-medium py-1.5 px-3 rounded-lg transition-colors flex items-center gap-1">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i> 지우기
+                    </button>
+                </div>
+                
+                <div class="flex flex-col gap-3 mb-2 p-3 bg-gray-50 rounded-xl border border-gray-100">
+                    <!-- Tools & Colors Row -->
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div id="tool-controls" class="flex items-center gap-2">
+                            <button id="drawBtn" class="tool-btn active p-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 transition-all" title="연필">
+                                <i data-lucide="pencil" class="w-5 h-5 text-gray-700"></i>
+                            </button>
+                            <button id="eraserBtn" class="tool-btn p-2 rounded-lg bg-white border border-gray-200 hover:bg-gray-100 transition-all" title="지우개">
+                                <i data-lucide="eraser" class="w-5 h-5 text-gray-700"></i>
+                            </button>
+                        </div>
+                        <div class="h-6 w-px bg-gray-300 mx-1"></div>
+                        <div id="color-palette" class="flex items-center gap-1.5">
+                            <button class="color-btn w-6 h-6 rounded-full border border-gray-200 active" style="background-color: #000000;" data-color="#000000" title="검정"></button>
+                            <button class="color-btn w-6 h-6 rounded-full border border-gray-200" style="background-color: #EF4444;" data-color="#EF4444" title="빨강"></button>
+                            <button class="color-btn w-6 h-6 rounded-full border border-gray-200" style="background-color: #3B82F6;" data-color="#3B82F6" title="파랑"></button>
+                            <button class="color-btn w-6 h-6 rounded-full border border-gray-200" style="background-color: #22C55E;" data-color="#22C55E" title="초록"></button>
+                            <button class="color-btn w-6 h-6 rounded-full border border-gray-200" style="background-color: #F97316;" data-color="#F97316" title="주황"></button>
+                            <button class="color-btn w-6 h-6 rounded-full border border-gray-200" style="background-color: #EAB308;" data-color="#EAB308" title="노랑"></button>
+                            <button class="color-btn w-6 h-6 rounded-full border border-gray-200" style="background-color: #A855F7;" data-color="#A855F7" title="보라"></button>
+                        </div>
+                    </div>
+                    
+                    <!-- Size Slider -->
+                    <div class="flex items-center gap-3 px-1">
+                        <i data-lucide="circle-dot" class="w-4 h-4 text-gray-400"></i>
+                        <input type="range" id="brushSize" min="1" max="30" value="3" class="w-full cursor-pointer h-2 bg-gray-200 rounded-lg appearance-none">
+                        <span id="brushSizeValue" class="text-sm font-semibold w-6 text-center text-gray-500">3</span>
+                    </div>
+                </div>
+
+                <div class="relative w-full pt-[100%] border-2 border-dashed border-gray-300 rounded-xl bg-white overflow-hidden shadow-inner group hover:border-indigo-300 transition-colors">
+                    <canvas id="drawingCanvas" class="absolute top-0 left-0 w-full h-full cursor-crosshair"></canvas>
+                    <div id="canvas-placeholder" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-gray-300 pointer-events-none group-hover:text-indigo-200 transition-colors">
+                        <i data-lucide="pen-tool" class="w-12 h-12 mx-auto mb-2 opacity-50"></i>
+                        <span class="text-sm">여기에 그림을 그려주세요</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Journal Section -->
+            <div class="w-full flex flex-col h-full">
+                <h2 class="text-xl font-semibold text-gray-700 mb-2 flex items-center gap-2">
+                    <span class="bg-indigo-100 text-indigo-800 text-sm font-bold px-2.5 py-0.5 rounded-full">Step 2</span>
+                    감정 일기 쓰기
+                </h2>
+                <div class="flex flex-col flex-grow relative">
+                    <textarea id="journalEntry" class="w-full flex-grow min-h-[150px] border-2 border-gray-200 rounded-xl p-4 text-base focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition resize-none bg-gray-50 focus:bg-white placeholder-gray-400" placeholder="오늘 어떤 감정을 느꼈나요? 그림에 대해 자유롭게 이야기해주세요..."></textarea>
+                    <div class="absolute bottom-3 right-3 text-xs text-gray-400">
+                        AI가 이 내용을 분석합니다
+                    </div>
+                </div>
+                
+                 <div class="mt-4">
+                    <button id="analyzeJournalBtn" class="w-full bg-indigo-100 hover:bg-indigo-200 text-indigo-700 font-bold py-3 px-4 rounded-xl transition-all flex justify-center items-center gap-2 border border-indigo-200">
+                        <i data-lucide="message-circle-heart" class="w-5 h-5"></i>
+                        AI의 따뜻한 한마디 듣기
+                    </button>
+                    <div id="journalResponse" class="mt-3 p-4 bg-white border border-indigo-100 rounded-xl text-gray-700 text-sm shadow-sm hidden relative">
+                        <div class="absolute -top-2 left-6 w-4 h-4 bg-white border-t border-l border-indigo-100 transform rotate-45"></div>
+                        <p id="journalResponseText" class="leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+        </main>
+        
+        <!-- Generate Section -->
+        <div class="mt-10 text-center border-t border-gray-100 pt-8">
+            <button id="generateImage" class="group relative bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-bold py-4 px-10 rounded-full text-lg shadow-lg hover:shadow-xl transition-all transform hover:-translate-y-1 overflow-hidden">
+                <span class="relative z-10 flex items-center gap-2">
+                    <i data-lucide="wand-2" class="w-6 h-6"></i>
+                    AI로 그림에 생명 불어넣기
+                </span>
+                <div class="absolute inset-0 h-full w-full scale-0 rounded-full transition-all duration-300 group-hover:scale-100 group-hover:bg-white/20"></div>
+            </button>
+            <p class="text-xs text-gray-400 mt-3">Google Gemini 2.5 Image Preview 모델을 사용합니다.</p>
+        </div>
+
+        <!-- Result Section -->
+        <div id="resultSection" class="mt-8 hidden scroll-mt-8">
+            <div class="bg-gray-50 rounded-2xl p-6 border border-gray-100">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">AI가 완성한 당신의 감정 그림</h2>
+                
+                <div id="imageLoader" class="flex flex-col justify-center items-center h-80 bg-white rounded-xl border border-gray-200 shadow-inner">
+                    <div class="loader mb-4"></div>
+                    <p class="text-gray-500 animate-pulse">그림을 그리고 있어요...</p>
+                    <p class="text-xs text-gray-400 mt-2">약 10~20초 정도 소요됩니다.</p>
+                </div>
+
+                <div id="resultImageContainer" class="hidden flex flex-col items-center">
+                     <!-- <h3 id="artworkTitle" class="text-xl md:text-2xl font-serif font-bold text-gray-800 mb-6 italic text-center px-4 hidden"></h3> -->
+                    
+                    <div class="relative group">
+                        <img id="resultImage" src="" alt="AI가 생성한 이미지" class="max-w-full max-h-[500px] mx-auto rounded-xl shadow-lg border-4 border-white">
+                        <div class="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors rounded-xl pointer-events-none"></div>
+                    </div>
+
+                    <div class="mt-8 flex flex-wrap gap-4 justify-center">
+                        <!-- <button id="generateTitleBtn" class="bg-white hover:bg-gray-50 text-indigo-600 border border-indigo-200 font-bold py-2.5 px-6 rounded-lg transition-colors shadow-sm hover:shadow flex items-center gap-2">
+                            <i data-lucide="type" class="w-4 h-4"></i> 작품 제목 짓기
+                        </button> -->
+                        <button id="saveImageBtn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2.5 px-6 rounded-lg transition-colors shadow hover:shadow-lg flex items-center gap-2">
+                            <i data-lucide="download" class="w-4 h-4"></i> 이미지 저장
+                        </button>
+                    </div>
+                </div>
+                 <div id="errorMessage" class="hidden mt-4 p-4 bg-red-50 text-red-600 rounded-lg text-center text-sm border border-red-100 flex items-center justify-center gap-2">
+                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                    <span id="errorText"></span>
+                 </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize Lucide icons safely
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        } else {
+            console.warn("Lucide icons library not loaded yet.");
+            window.addEventListener('load', () => {
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            });
+        }
+
+        const canvas = document.getElementById('drawingCanvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const canvasPlaceholder = document.getElementById('canvas-placeholder');
+        
+        const journalEntry = document.getElementById('journalEntry');
+        const generateImageBtn = document.getElementById('generateImage');
+        const clearCanvasBtn = document.getElementById('clearCanvas');
+        
+        const resultSection = document.getElementById('resultSection');
+        const imageLoader = document.getElementById('imageLoader');
+        const resultImageContainer = document.getElementById('resultImageContainer');
+        const resultImage = document.getElementById('resultImage');
+        const errorMessage = document.getElementById('errorMessage');
+        const errorText = document.getElementById('errorText');
+        const saveImageBtn = document.getElementById('saveImageBtn');
+
+        const analyzeJournalBtn = document.getElementById('analyzeJournalBtn');
+        const journalResponse = document.getElementById('journalResponse');
+        const journalResponseText = document.getElementById('journalResponseText');
+        
+        // const generateTitleBtn = document.getElementById('generateTitleBtn');
+        // const artworkTitle = document.getElementById('artworkTitle');
+
+        const brushSizeSlider = document.getElementById('brushSize');
+        const brushSizeValue = document.getElementById('brushSizeValue');
+        const colorPalette = document.getElementById('color-palette');
+        const eraserBtn = document.getElementById('eraserBtn');
+        const drawBtn = document.getElementById('drawBtn');
+
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let isEraser = false;
+        let currentColor = '#000000';
+        let currentSize = 3;
+        let hasDrawn = false;
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            const rect = container.getBoundingClientRect();
+            // Store the current content
+            let tempCanvas;
+            if (hasDrawn) {
+                tempCanvas = document.createElement('canvas');
+                tempCanvas.width = canvas.width;
+                tempCanvas.height = canvas.height;
+                tempCanvas.getContext('2d').drawImage(canvas, 0, 0);
+            }
+
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            
+            // White background for proper JPEG/PNG export later
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Restore content if needed
+            if (hasDrawn && tempCanvas) {
+                ctx.drawImage(tempCanvas, 0, 0, canvas.width, canvas.height);
+            }
+
+            // Reset Drawing Context
+            updateContext();
+        }
+        
+        function updateContext() {
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = currentSize;
+            if (isEraser) {
+                ctx.strokeStyle = '#ffffff'; // Paint white instead of clearing for simpler export
+            } else {
+                ctx.strokeStyle = currentColor;
+            }
+        }
+
+        // Initialize canvas
+        window.addEventListener('load', () => {
+            resizeCanvas();
+            updateContext();
+        });
+        
+        window.addEventListener('resize', () => {
+            // Debounce resize
+            clearTimeout(window.resizeTimer);
+            window.resizeTimer = setTimeout(resizeCanvas, 100);
+        });
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+            
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+        
+        function startDrawing(e) {
+            isDrawing = true;
+            const pos = getPos(e);
+            lastX = pos.x;
+            lastY = pos.y;
+            
+            // Hide placeholder on first draw
+            if (!hasDrawn) {
+                canvasPlaceholder.style.opacity = '0';
+                hasDrawn = true;
+            }
+            
+            // Draw a single dot
+            draw(e);
+            e.preventDefault();
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const pos = getPos(e);
+            
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            
+            lastX = pos.x;
+            lastY = pos.y;
+            e.preventDefault();
+        }
+
+        function stopDrawing(e) {
+            isDrawing = false;
+            // e.preventDefault(); // Click events need to propagate
+        }
+
+        // Mouse Events
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mouseout', stopDrawing);
+
+        // Touch Events
+        canvas.addEventListener('touchstart', startDrawing, { passive: false });
+        canvas.addEventListener('touchmove', draw, { passive: false });
+        canvas.addEventListener('touchend', stopDrawing);
+
+        // Tool Controls
+        brushSizeSlider.addEventListener('input', (e) => {
+            currentSize = e.target.value;
+            brushSizeValue.textContent = currentSize;
+            updateContext();
+        });
+
+        eraserBtn.addEventListener('click', () => {
+            isEraser = true;
+            updateContext();
+            eraserBtn.classList.add('active');
+            drawBtn.classList.remove('active');
+            
+            // Visual feedback: remove active ring from colors
+            document.querySelectorAll('.color-btn').forEach(btn => btn.classList.remove('active'));
+        });
+
+        drawBtn.addEventListener('click', () => {
+            isEraser = false;
+            updateContext();
+            drawBtn.classList.add('active');
+            eraserBtn.classList.remove('active');
+            
+            // Restore active color visual
+            const activeColorBtn = document.querySelector(`.color-btn[data-color="${currentColor}"]`);
+            if(activeColorBtn) activeColorBtn.classList.add('active');
+        });
+
+        colorPalette.addEventListener('click', (e) => {
+            if (e.target.classList.contains('color-btn')) {
+                currentColor = e.target.dataset.color;
+                isEraser = false;
+                updateContext();
+
+                // Toggle UI
+                document.querySelectorAll('.color-btn').forEach(btn => btn.classList.remove('active'));
+                e.target.classList.add('active');
+                drawBtn.classList.add('active');
+                eraserBtn.classList.remove('active');
+            }
+        });
+
+        clearCanvasBtn.addEventListener('click', () => {
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            hasDrawn = false;
+            canvasPlaceholder.style.opacity = '1';
+            updateContext(); // Restore stroke style logic
+        });
+
+        saveImageBtn.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.href = resultImage.src;
+            link.download = `my-emotion-art-${Date.now()}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        });
+
+        // --- API INTEGRATION ---
+        
+        // Helper: Exponential Backoff Fetch
+        const API_KEY = ""; // Environment will provide this
+        
+        async function fetchWithBackoff(url, options, retries = 5, delay = 1000) {
+            try {
+                const response = await fetch(url, options);
+                
+                if (response.status === 429) { // Rate limit
+                    throw new Error("Rate limit exceeded");
+                }
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`HTTP Error: ${response.status} - ${errorText}`);
+                }
+                
+                return await response.json();
+            } catch (error) {
+                if (retries > 0) {
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return fetchWithBackoff(url, options, retries - 1, delay * 2);
+                }
+                throw error;
+            }
+        }
+
+        // 1. Image Generation (Image-to-Image)
+        generateImageBtn.addEventListener('click', async () => {
+            const text = journalEntry.value;
+            
+            if (!hasDrawn) {
+                alert('캔버스에 그림을 먼저 그려주세요!');
+                return;
+            }
+            if (!text.trim()) {
+                alert('감정 일기를 간단히 적어주세요!');
+                return;
+            }
+
+            // UI Reset
+            journalResponse.classList.add('hidden');
+            // artworkTitle.classList.add('hidden');
+            // artworkTitle.textContent = '';
+            
+            resultSection.classList.remove('hidden');
+            resultSection.scrollIntoView({ behavior: 'smooth' });
+            
+            imageLoader.classList.remove('hidden');
+            resultImageContainer.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            
+            // Prepare Image
+            const imageDataUrl = canvas.toDataURL('image/png');
+            const base64ImageData = imageDataUrl.split(',')[1];
+
+            // Setup API
+            const systemPrompt = "You are an expert illustrator. Transform the user's sketch into a clean, flat-design illustration with a soft, pastel color palette. Keep the composition of the original sketch but make it look professional and cute. Do not add text. Output only the image.";
+            const userPrompt = `Transform this sketch based on this emotion: "${text}". Style: Flat design, cute, pastel colors, soft edges.`;
+
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: userPrompt },
+                        { inlineData: { mimeType: "image/png", data: base64ImageData } }
+                    ]
+                }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseModalities: ['IMAGE']
+                }
+            };
+
+            // Using Image Preview Model for Image-to-Image capability
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${API_KEY}`;
+
+            try {
+                const result = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const base64Data = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+                
+                if (!base64Data) {
+                    throw new Error("No image data returned from API.");
+                }
+
+                resultImage.src = `data:image/png;base64,${base64Data}`;
+                imageLoader.classList.add('hidden');
+                resultImageContainer.classList.remove('hidden');
+
+            } catch (error) {
+                console.error(error);
+                imageLoader.classList.add('hidden');
+                errorMessage.classList.remove('hidden');
+                errorText.textContent = "이미지 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.";
+            }
+        });
+
+        // 2. Text Analysis (Journal)
+        analyzeJournalBtn.addEventListener('click', async () => {
+            const text = journalEntry.value;
+            if (!text.trim()) {
+                alert('감정 일기를 작성해주세요.');
+                return;
+            }
+            
+            analyzeJournalBtn.disabled = true;
+            analyzeJournalBtn.innerHTML = '<div class="loader w-5 h-5 border-2 border-indigo-600 border-t-transparent"></div> 분석 중...';
+            
+            const systemPrompt = "당신은 공감 능력이 뛰어난 심리 상담사입니다. 사용자의 일기를 읽고 따뜻한 위로와 공감의 말을 2~3문장으로 건네주세요. 말투는 부드럽고 친절하게 하세요.";
+            
+            const payload = {
+                contents: [{ parts: [{ text: text }] }],
+                systemInstruction: { parts: [{ text: systemPrompt }] }
+            };
+            
+            // Using Flash 09-2025 for text
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${API_KEY}`;
+
+            try {
+                const result = await fetchWithBackoff(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const responseText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                if (responseText) {
+                    journalResponse.classList.remove('hidden');
+                    journalResponseText.textContent = responseText;
+                }
+            } catch (error) {
+                console.error(error);
+                alert("분석 중 오류가 발생했습니다.");
+            } finally {
+                analyzeJournalBtn.disabled = false;
+                analyzeJournalBtn.innerHTML = '<i data-lucide="message-circle-heart" class="w-5 h-5"></i> AI의 따뜻한 한마디 듣기';
+                if(typeof lucide !== 'undefined') lucide.createIcons();
+            }
+        });
+
+        // 3. Title Generation (REMOVED)
+        /*
+        generateTitleBtn.addEventListener('click', async () => {
+            // ... (removed title generation logic) ...
+        });
+        */
+    </script>
+</body>
+</html>
